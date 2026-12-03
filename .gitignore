@@ -1,0 +1,28 @@
+# Build output
+.buildozer/
+.buildozer_global/
+bin/
+*.apk
+*.aab
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets: never commit API keys
+.env
+*.key
+secrets.json
+keystore*
+*.jks
+
+# App data
+ltmusic.json
+cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,8 @@
+# Desktop / Termux-side development. The APK uses the `requirements` line in
+# buildozer.spec (keep the two in sync).
+kivy==2.3.0
+kivymd==1.2.0
+pillow
+requests
+certifi
+mutagen
