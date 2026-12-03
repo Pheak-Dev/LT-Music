@@ -125,7 +125,7 @@ def icon_button(icon, color=WHITE, font="26sp", **kw):
                         ("user_font_size", font), ("icon_size", font)):
         try:
             setattr(btn, name, value)
-        except Exception:
+        except Exception:  # noqa: BLE001
             pass
     return btn
 

@@ -1,4 +1,4 @@
-"""LT-Music: futuristic red + blue neon music player (Kivy + KivyMD)."""
+"""LT-Music app (Kivy + KivyMD). Started from main.py."""
 import logging
 import os
 import sys

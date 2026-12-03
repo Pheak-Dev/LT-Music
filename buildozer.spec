@@ -17,6 +17,8 @@ requirements = python3,kivy==2.3.0,kivymd==1.2.0,pillow,requests,urllib3,chardet
 orientation = portrait
 fullscreen = 0
 android.presplash_color = #080A12
+icon.filename = %(source.dir)s/assets/icons/icon.png
+presplash.filename = %(source.dir)s/assets/images/presplash.png
 
 # INTERNET: online search and streaming
 # READ_MEDIA_AUDIO / READ_EXTERNAL_STORAGE: scan local music (Android 13+ / older)
@@ -27,6 +29,9 @@ android.api = 33
 android.minapi = 24
 android.ndk = 25b
 android.archs = arm64-v8a
+
+# Pin python-for-android to a release known to work with kivy 2.3.0,
+# NDK 25b and API 33 (the newest master can break builds).
 p4a.branch = v2024.01.21
 android.accept_sdk_license = True
 android.debug_artifact = apk

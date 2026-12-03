@@ -12,7 +12,7 @@ def show_crash(text):
     try:
         with open(os.path.join(HERE, "crash.txt"), "w") as fh:
             fh.write(text)
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
     from kivy.app import App
     from kivy.core.window import Window
@@ -41,5 +41,5 @@ def show_crash(text):
 try:
     from ltapp import LTMusicApp
     LTMusicApp().run()
-except Exception:
+except Exception:  # noqa: BLE001
     show_crash(traceback.format_exc())
