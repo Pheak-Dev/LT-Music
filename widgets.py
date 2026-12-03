@@ -115,9 +115,19 @@ class Art(AsyncImage):
 
 
 def icon_button(icon, color=WHITE, font="26sp", **kw):
-    """Icon button. `font` is the icon size; pass size=(w, h) for the box."""
-    return MDIconButton(icon=icon, theme_text_color="Custom",
-                        text_color=color, user_font_size=font, **kw)
+    """Icon button. `font` is the icon size; pass size=(w, h) for the box.
+
+    Styling is applied after creation and tolerates property names that differ
+    between KivyMD versions (a wrong name is ignored instead of crashing).
+    """
+    btn = MDIconButton(icon=icon, **kw)
+    for name, value in (("theme_text_color", "Custom"), ("text_color", color),
+                        ("user_font_size", font), ("icon_size", font)):
+        try:
+            setattr(btn, name, value)
+        except Exception:
+            pass
+    return btn
 
 
 class TrackRow(ButtonBehavior, GlassBox):
