@@ -114,9 +114,10 @@ class Art(AsyncImage):
         self._bg.pos, self._bg.size = self.pos, self.size
 
 
-def icon_button(icon, color=WHITE, size="26sp", **kw):
+def icon_button(icon, color=WHITE, font="26sp", **kw):
+    """Icon button. `font` is the icon size; pass size=(w, h) for the box."""
     return MDIconButton(icon=icon, theme_text_color="Custom",
-                        text_color=color, user_font_size=size, **kw)
+                        text_color=color, user_font_size=font, **kw)
 
 
 class TrackRow(ButtonBehavior, GlassBox):
