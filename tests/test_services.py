@@ -44,6 +44,7 @@ import requests  # noqa: E402
 
 from services import api_service  # noqa: E402
 from services.api_service import ApiError, ApiService  # noqa: E402
+from services import audio_service  # noqa: E402
 from services.audio_service import AudioService  # noqa: E402
 from services.music_service import MusicService, Store  # noqa: E402
 
@@ -73,6 +74,26 @@ JAMENDO = {"results": [
     {"id": "9", "name": "Free Song", "artist_name": "Indie", "album_name": "EP",
      "image": "https://img/j.jpg", "audio": "https://j/9.mp3", "duration": 180,
      "shareurl": "https://jamendo/9"}]}
+
+
+AUDIUS = {"data": [
+    {"id": "D7KyD", "title": "Free Track", "duration": 210,
+     "is_streamable": True, "permalink": "/artistau/free-track",
+     "artwork": {"480x480": "https://img/au.jpg"}, "user": {"name": "Artist Au"}},
+    {"id": "gated", "title": "Premium", "is_streamable": True,
+     "access": {"stream": False}, "user": {"name": "X"}},
+    {"id": "gated2", "title": "Gated", "is_streamable": True,
+     "stream_conditions": {"usdc_purchase": {}}, "user": {"name": "X"}},
+    {"id": "off", "title": "Off", "is_streamable": False, "user": {"name": "X"}},
+]}
+
+
+def routed_get(url, params=None, **kw):
+    if "audius" in url:
+        return FakeResponse(AUDIUS)
+    if "jamendo" in url:
+        return FakeResponse(JAMENDO)
+    return FakeResponse(DEEZER_SEARCH)
 
 
 class ApiTests(unittest.TestCase):
@@ -134,13 +155,43 @@ class ApiTests(unittest.TestCase):
         os.environ["JAMENDO_CLIENT_ID"] = "abc123"
         self.addCleanup(os.environ.pop, "JAMENDO_CLIENT_ID", None)
 
-        def fake_get(url, params=None, **kw):
-            return FakeResponse(JAMENDO if "jamendo" in url else DEEZER_SEARCH)
-        with mock.patch.object(api_service.requests, "get", side_effect=fake_get):
+        with mock.patch.object(api_service.requests, "get", side_effect=routed_get):
             tracks, warnings = ApiService().search_all("song")
-        self.assertEqual([t["source"] for t in tracks], ["jamendo", "deezer"])
+        self.assertEqual([t["source"] for t in tracks],
+                         ["audius", "jamendo", "deezer"])
         self.assertFalse(tracks[0]["preview"])
         self.assertEqual(warnings, [])
+
+    def test_audius_keeps_only_free_streamable_tracks(self):
+        with mock.patch.object(api_service.requests, "get", side_effect=routed_get):
+            tracks = ApiService().search_audius("free")
+        self.assertEqual(len(tracks), 1)
+        t = tracks[0]
+        self.assertEqual((t["uid"], t["title"], t["artist"]),
+                         ("audius:D7KyD", "Free Track", "Artist Au"))
+        self.assertTrue(t["url"].endswith("/tracks/D7KyD/stream?app_name=LT-Music"))
+        self.assertFalse(t["preview"])
+        self.assertEqual(t["page"], "https://audius.co/artistau/free-track")
+        self.assertEqual(t["artwork"], "https://img/au.jpg")
+
+    def test_search_all_lists_full_songs_before_previews(self):
+        with mock.patch.object(api_service.requests, "get", side_effect=routed_get):
+            tracks, warnings = ApiService().search_all("song")
+        self.assertEqual([t["source"] for t in tracks], ["audius", "deezer"])
+        self.assertEqual(warnings, [])
+
+    def test_audius_trending_and_failure_is_a_warning(self):
+        with mock.patch.object(api_service.requests, "get", side_effect=routed_get):
+            self.assertEqual(len(ApiService().trending_audius()), 1)
+
+        def flaky(url, params=None, **kw):
+            if "audius" in url:
+                raise requests.exceptions.Timeout()
+            return FakeResponse(DEEZER_SEARCH)
+        with mock.patch.object(api_service.requests, "get", side_effect=flaky):
+            tracks, warnings = ApiService().search_all("song")
+        self.assertEqual(len(tracks), 1)
+        self.assertTrue(warnings[0].startswith("Audius"))
 
     def test_jamendo_failure_is_a_warning_when_deezer_works(self):
         os.environ["JAMENDO_CLIENT_ID"] = "abc123"
@@ -149,10 +200,10 @@ class ApiTests(unittest.TestCase):
         def fake_get(url, params=None, **kw):
             if "jamendo" in url:
                 raise requests.exceptions.Timeout()
-            return FakeResponse(DEEZER_SEARCH)
+            return routed_get(url, params)
         with mock.patch.object(api_service.requests, "get", side_effect=fake_get):
             tracks, warnings = ApiService().search_all("song")
-        self.assertEqual(len(tracks), 1)
+        self.assertEqual([t["source"] for t in tracks], ["audius", "deezer"])
         self.assertEqual(len(warnings), 1)
 
 
@@ -300,6 +351,40 @@ class AudioTests(unittest.TestCase):
             a.next()
             seen.add(a.current["uid"])
         self.assertEqual(len(seen), 8)
+
+    def _wait(self, cond):
+        import time
+        for _ in range(100):
+            if cond():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def test_audius_stream_url_is_resolved_before_playing(self):
+        class Resp:
+            url, status_code = "https://node.example/x.mp3", 200
+
+            def close(self):
+                pass
+        a = self.make()
+        song = api_service.make_track(
+            "audius", "abc", "Full", "Artist", url="https://api.audius.co/v1/tracks/abc/stream?app_name=LT-Music")
+        with mock.patch.object(audio_service.requests, "get", return_value=Resp()):
+            a.play_queue([song], 0)
+            self.assertTrue(self._wait(lambda: "https://node.example/x.mp3" in a.backend.loaded))
+        self.assertFalse(a.loading)
+
+    def test_audius_http_error_is_reported(self):
+        class Resp:
+            url, status_code = "x", 404
+
+            def close(self):
+                pass
+        a = self.make()
+        song = api_service.make_track("audius", "zzz", "Gone", "A", url="https://api.audius.co/s")
+        with mock.patch.object(audio_service.requests, "get", return_value=Resp()):
+            a.play_queue([song], 0)
+            self.assertTrue(self._wait(lambda: "404" in a.error))
 
     def test_toggle_volume_and_errors(self):
         a = self.make()

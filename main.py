@@ -6,6 +6,10 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+# Kivy caps rendering at 60 fps by default; allow up to 120 (set before Window).
+from kivy.config import Config  # noqa: E402
+Config.set("graphics", "maxfps", "120")
+
 
 def show_crash(text):
     print(text)

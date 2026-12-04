@@ -87,7 +87,12 @@ class HomeScreen(BaseScreen):
         api = self.app.api
 
         def work():
-            return {"playlists": api.chart_playlists(10),
+            try:
+                trending = api.trending_audius(15)
+            except Exception:  # noqa: BLE001 - optional shelf
+                trending = []
+            return {"trending": trending,
+                    "playlists": api.chart_playlists(10),
                     "albums": api.chart_albums(10),
                     "tracks": api.chart_tracks(15)}
         self.app.run_async(work, self._show_online, self._show_error)
@@ -103,6 +108,12 @@ class HomeScreen(BaseScreen):
     def _show_online(self, data):
         self.loaded_state = False
         self.dynamic.clear_widgets()
+
+        if data.get("trending"):
+            self.dynamic.add_widget(section_title("Trending full songs",
+                                                  "#168BFF"))
+            for t in data["trending"]:
+                self.dynamic.add_widget(self.app.make_row(t, data["trending"]))
 
         self.dynamic.add_widget(section_title("Popular playlists"))
         shelf = Shelf()

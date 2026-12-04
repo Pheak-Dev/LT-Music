@@ -5,6 +5,8 @@ Sources
 * Deezer public API (no key needed): worldwide catalogue metadata, artwork and
   30-second licensed preview clips. Full tracks are NOT available and we never
   try to get them.
+* Audius public API (no key needed): full-length tracks that artists chose to
+  make streamable through the API. Gated / premium tracks are skipped.
 * Jamendo API (optional, free client id): full-length tracks that artists have
   released under Creative Commons licences for streaming. The client id is read
   from the JAMENDO_CLIENT_ID environment variable or from the app settings
@@ -21,6 +23,8 @@ log = logging.getLogger(__name__)
 
 DEEZER = "https://api.deezer.com"
 JAMENDO = "https://api.jamendo.com/v3.0"
+AUDIUS = "https://api.audius.co/v1"
+APP_NAME = "LT-Music"
 TIMEOUT = 10
 CACHE_TTL = 300  # seconds
 HEADERS = {"User-Agent": "LT-Music/1.0 (Android; Kivy)"}
@@ -169,6 +173,44 @@ class ApiService:
                 page=item.get("link", "")))
         return out
 
+    # --------------------------------------------------------------- audius
+    @staticmethod
+    def _audius_track(item):
+        """Return a track dict for a freely streamable Audius track, else None."""
+        if not item.get("is_streamable") or item.get("id") is None:
+            return None
+        access = item.get("access")
+        if isinstance(access, dict) and not access.get("stream", True):
+            return None
+        if item.get("stream_conditions") or item.get("is_stream_gated"):
+            return None
+        art = item.get("artwork") or {}
+        artwork = art.get("480x480") or art.get("1000x1000") or art.get("150x150") or ""
+        user = item.get("user") or {}
+        permalink = item.get("permalink") or ""
+        return make_track(
+            "audius", item["id"], item.get("title"), user.get("name"),
+            "", artwork,
+            "%s/tracks/%s/stream?app_name=%s" % (AUDIUS, item["id"], APP_NAME),
+            item.get("duration", 0), preview=False,
+            page=("https://audius.co" + permalink) if permalink else "")
+
+    def search_audius(self, query, limit=25):
+        """Full-length tracks from Audius (no key needed)."""
+        query = (query or "").strip()
+        if not query:
+            return []
+        data = self._get(AUDIUS + "/tracks/search",
+                         {"query": query, "app_name": APP_NAME})
+        tracks = [self._audius_track(i) for i in data.get("data", [])]
+        return [t for t in tracks if t][:limit]
+
+    def trending_audius(self, limit=15):
+        data = self._get(AUDIUS + "/tracks/trending",
+                         {"time": "week", "app_name": APP_NAME})
+        tracks = [self._audius_track(i) for i in data.get("data", [])]
+        return [t for t in tracks if t][:limit]
+
     # --------------------------------------------------------------- jamendo
     def search_jamendo(self, query, limit=25):
         """Full-length Creative Commons tracks (needs a free client id)."""
@@ -195,12 +237,18 @@ class ApiService:
         return out
 
     def search_all(self, query, limit=25):
-        """Deezer + Jamendo merged. Returns (tracks, warnings)."""
+        """Audius + Jamendo (full songs) then Deezer (30s previews).
+
+        Returns (tracks, warnings). Raises ApiError only when nothing at all
+        could be loaded.
+        """
         tracks, warnings = [], []
-        try:
-            tracks.extend(self.search_jamendo(query, limit))
-        except ApiError as exc:
-            warnings.append("Jamendo: %s" % exc)
+        for name, fn in (("Audius", self.search_audius),
+                         ("Jamendo", self.search_jamendo)):
+            try:
+                tracks.extend(fn(query, limit))
+            except ApiError as exc:
+                warnings.append("%s: %s" % (name, exc))
         try:
             tracks.extend(self.search_tracks(query, limit))
         except ApiError as exc:

@@ -6,8 +6,8 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.slider import Slider
 from kivymd.app import MDApp
 
-from widgets import (BLUE, MUTED, RED, WHITE, Art, BaseScreen, GlassBox,
-                     TLabel, fmt_time, icon_button)
+from widgets import (BLUE, MUTED, RED, WHITE, Art, BaseScreen, EqBars,
+                     GlassBox, TLabel, fmt_time, icon_button)
 
 
 class ReleaseSlider(Slider):
@@ -73,6 +73,8 @@ class PlayerScreen(BaseScreen):
         root.add_widget(self.title)
         root.add_widget(self.artist)
         root.add_widget(self.status)
+        self.eq = EqBars(size_hint_y=None, height=dp(40))
+        root.add_widget(self.eq)
 
         self.seek = ReleaseSlider(min=0, max=1, value=0,
                                   on_release_value=self._seek,
@@ -161,6 +163,9 @@ class PlayerScreen(BaseScreen):
         self._uid = None
         self.refresh()
 
+    def on_leave(self, *args):
+        self.eq.playing = False
+
     def refresh(self):
         if self.manager is None or self.manager.current != "player":
             return
@@ -189,6 +194,7 @@ class PlayerScreen(BaseScreen):
             self.seek.value = min(pos, self.seek.max)
         self.t_pos.text = fmt_time(pos)
         self.t_len.text = fmt_time(dur)
+        self.eq.playing = audio.is_playing()
         self.btn_play.icon = ("pause-circle" if audio.is_playing()
                               else "play-circle")
         self.btn_shuffle.text_color = RED if audio.shuffle else MUTED

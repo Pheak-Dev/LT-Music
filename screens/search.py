@@ -64,8 +64,9 @@ class SearchScreen(BaseScreen):
         self.results.clear_widgets()
         self.results.add_widget(notice(
             "Search the world's catalogue by song, artist or album. "
-            "Results marked 30s are licensed previews; add a free Jamendo "
-            "client ID in Settings for full-length Creative Commons tracks."))
+            "FULL results are complete songs from Audius (and Jamendo if you "
+            "add a client ID in Settings). Results marked 30s are licensed "
+            "previews from Deezer."))
 
     def set_mode(self, mode, search=True):
         self.mode = mode

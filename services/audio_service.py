@@ -220,6 +220,7 @@ class AudioService:
         self.loading = False
         self.error = ""
         self._listeners = []
+        self._gen = 0          # bumps on every track start (drops stale loads)
         self._ticker = Clock.schedule_interval(self._tick, 0.5)
 
     # listeners ----------------------------------------------------------
@@ -258,8 +259,39 @@ class AudioService:
         self.loading = True
         self.error = ""
         self.store.add_recent(track)
+        self._gen += 1
+        gen = self._gen
         self._notify()
-        self.backend.load(track["url"], self._on_ready, self._on_error)
+        if track.get("source") == "audius":
+            # the stream URL redirects to a storage node: resolve it first
+            threading.Thread(target=self._resolve, args=(track, gen),
+                             daemon=True).start()
+        else:
+            self.backend.load(track["url"], self._on_ready, self._on_error)
+
+    def _resolve(self, track, gen):
+        url = track["url"]
+        try:
+            resp = requests.get(url, stream=True, timeout=10,
+                                headers={"User-Agent": "LT-Music/1.0"})
+            final, status = resp.url, resp.status_code
+            resp.close()
+            if status >= 400:
+                raise ValueError("HTTP %s" % status)
+            url = final
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)
+            Clock.schedule_once(lambda dt: self._fail_if_current(gen, err), 0)
+            return
+        Clock.schedule_once(lambda dt: self._load_if_current(gen, url), 0)
+
+    def _load_if_current(self, gen, url):
+        if gen == self._gen:
+            self.backend.load(url, self._on_ready, self._on_error)
+
+    def _fail_if_current(self, gen, err):
+        if gen == self._gen:
+            self._on_error(err)
 
     def _on_ready(self):
         self.loading = False

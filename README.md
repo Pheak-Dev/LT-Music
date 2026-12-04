@@ -2,7 +2,7 @@
 
 Futuristic red + blue neon music player for Android, written in Python with Kivy and KivyMD.
 
-- Worldwide online search (songs, artists, albums, charts) through the **Deezer public API**
+- Worldwide online search with **full-length songs** from **Audius** (free, no key) plus Deezer metadata and 30-second previews
 - Optional full-length Creative Commons tracks through **Jamendo** (free client ID)
 - Local library scan, albums, artists, favorites, recents, playlists
 - Player: play/pause, next/previous, seek, volume, shuffle, repeat, artwork
@@ -10,10 +10,11 @@ Futuristic red + blue neon music player for Android, written in Python with Kivy
 
 ## What is and isn't playable online
 
-LT-Music only plays what the services allow.
+LT-Music only plays what the services allow. Results tagged `FULL` are complete songs; results tagged `30s` are previews.
 
 | Source | What you get | Key needed |
 | --- | --- | --- |
+| Audius | **Full-length** songs that artists share through the Audius API (free, gated or premium tracks are skipped) | No |
 | Deezer | Worldwide catalogue, artwork, **30-second licensed previews** (marked `30s`) | No |
 | Jamendo | **Full-length** tracks that artists released for free streaming | Free client ID |
 | Your phone | Any mp3, m4a, flac, ogg, wav, opus file | No |

@@ -94,9 +94,10 @@ class SettingsScreen(BaseScreen):
             "Offline mode", "Pause all online features",
             self.app.offline, self._set_offline))
         card.add_widget(WrapLabel(
-            text="Worldwide search uses Deezer (30-second previews). For "
-                 "full-length songs, paste a free Jamendo client ID below "
-                 "(developer.jamendo.com). It is saved only on this phone.",
+            text="Worldwide search finds full songs on Audius and 30-second "
+                 "previews on Deezer. For more full-length free music, paste "
+                 "a Jamendo client ID below (developer.jamendo.com). It is "
+                 "saved only on this phone.",
             font_size=sp(12)))
         self.jam = TextInput(
             multiline=False, text=store.get("jamendo_client_id", ""),
@@ -151,8 +152,9 @@ class SettingsScreen(BaseScreen):
         card.add_widget(WrapLabel(
             text="A futuristic music player with a local library and "
                  "worldwide online search.\n\n"
-                 "Online catalogue data and previews: Deezer. Full-length "
-                 "Creative Commons music: Jamendo. LT-Music only plays what "
+                 "Full songs: Audius (artist-shared) and Jamendo (Creative "
+                 "Commons). Catalogue data and previews: Deezer. "
+                 "LT-Music only plays what "
                  "these services make available and never bypasses "
                  "subscriptions, DRM or access limits.\n\n"
                  "Built with Python, Kivy and KivyMD.", font_size=sp(13)))

@@ -170,6 +170,45 @@ class LTMusicApp(MDApp):
         self.nav.select("home")
         return root
 
+    def on_start(self):
+        self._request_high_refresh()
+
+    def _request_high_refresh(self):
+        """Ask Android for the display's highest refresh rate (90/120 Hz)."""
+        if platform != "android":
+            return
+        try:
+            from android.runnable import run_on_ui_thread
+            from jnius import autoclass
+        except Exception as exc:  # noqa: BLE001
+            log.warning("refresh-rate request unavailable: %s", exc)
+            return
+
+        @run_on_ui_thread
+        def apply():
+            try:
+                activity = autoclass("org.kivy.android.PythonActivity").mActivity
+                window = activity.getWindow()
+                display = activity.getWindowManager().getDefaultDisplay()
+                current = display.getMode()
+                best = current
+                modes = display.getSupportedModes()
+                for i in range(len(modes)):
+                    mode = modes[i]
+                    same_size = (
+                        mode.getPhysicalWidth() == current.getPhysicalWidth()
+                        and mode.getPhysicalHeight() == current.getPhysicalHeight())
+                    if same_size and mode.getRefreshRate() > best.getRefreshRate():
+                        best = mode
+                params = window.getAttributes()
+                params.preferredDisplayModeId = best.getModeId()
+                params.preferredRefreshRate = float(best.getRefreshRate())
+                window.setAttributes(params)
+                log.info("Requested %.0f Hz display mode", best.getRefreshRate())
+            except Exception as exc:  # noqa: BLE001
+                log.warning("refresh-rate request failed: %s", exc)
+        apply()
+
     def on_pause(self):
         return True  # keep running (and playing) when the app is backgrounded
 

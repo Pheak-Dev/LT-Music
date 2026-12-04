@@ -1,4 +1,7 @@
 """Reusable neon / glassmorphism widgets for LT-Music."""
+import random
+
+from kivy.clock import Clock
 from kivy.graphics import Color, Ellipse, Line, Rectangle, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.properties import BooleanProperty, NumericProperty, OptionProperty
@@ -8,6 +11,7 @@ from kivy.uix.image import AsyncImage
 from kivy.uix.label import Label
 from kivy.uix.screenmanager import Screen
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
 from kivymd.uix.button import MDIconButton
 
 import theme
@@ -143,7 +147,12 @@ class TrackRow(ButtonBehavior, GlassBox):
         self.add_widget(Art(source=track.get("artwork", ""),
                             size_hint_x=None, width=dp(56)))
         col = BoxLayout(orientation="vertical", spacing=dp(2))
-        tag = "  [color=#FF1744]30s[/color]" if track.get("preview") else ""
+        if track.get("preview"):
+            tag = "  [color=#FF1744]30s[/color]"
+        elif track.get("source") in ("audius", "jamendo"):
+            tag = "  [color=#168BFF]FULL[/color]"
+        else:
+            tag = ""
         title = TLabel(text=track["title"], font_size=sp(15), bold=True)
         sub = TLabel(text=track["artist"] + (" - " + track["album"]
                      if track.get("album") else "") + tag,
@@ -275,3 +284,60 @@ class BaseScreen(Screen):
         self._place(self._rings_r, self.x + dp(20), self.top - dp(60), dp(210))
         self._place(self._rings_b, self.right - dp(20), self.y + dp(60),
                     dp(230))
+
+
+class EqBars(Widget):
+    """Animated neon equalizer bars (decorative, not real audio analysis).
+
+    Bars dance while `playing` is True and settle down when it is False.
+    """
+    playing = BooleanProperty(False)
+
+    def __init__(self, bars=28, **kw):
+        super().__init__(**kw)
+        self.count = bars
+        self.levels = [0.08] * bars
+        self.targets = [0.08] * bars
+        self._tick = None
+        self._rects = []
+        with self.canvas:
+            for i in range(bars):
+                mix = i / max(1, bars - 1)
+                Color(RED[0] * (1 - mix) + BLUE[0] * mix,
+                      RED[1] * (1 - mix) + BLUE[1] * mix,
+                      RED[2] * (1 - mix) + BLUE[2] * mix, 0.95)
+                self._rects.append(RoundedRectangle(pos=(0, 0), size=(1, 1),
+                                                    radius=[dp(2)]))
+        self.bind(pos=self._layout, size=self._layout)
+        self._layout()
+
+    def on_playing(self, *args):
+        if self._tick is None:
+            self._tick = Clock.schedule_interval(self._step, 1 / 30.0)
+
+    def _step(self, dt):
+        moving = False
+        for i in range(self.count):
+            if self.playing:
+                if abs(self.levels[i] - self.targets[i]) < 0.06:
+                    centre = 1 - abs(i - self.count / 2.0) / (self.count / 2.0)
+                    self.targets[i] = random.uniform(0.12, 0.35 + 0.65 * centre)
+            else:
+                self.targets[i] = 0.08
+            self.levels[i] += (self.targets[i] - self.levels[i]) * 0.35
+            if abs(self.levels[i] - self.targets[i]) > 0.01:
+                moving = True
+        self._layout()
+        if not self.playing and not moving and self._tick is not None:
+            self._tick.cancel()
+            self._tick = None
+
+    def _layout(self, *args):
+        if not self._rects:
+            return
+        gap = dp(3)
+        w = max(1.0, (self.width - gap * (self.count - 1)) / self.count)
+        for i, rect in enumerate(self._rects):
+            h = max(dp(3), self.height * self.levels[i])
+            rect.size = (w, h)
+            rect.pos = (self.x + i * (w + gap), self.center_y - h / 2)
